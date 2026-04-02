@@ -2,6 +2,8 @@
 
 This project is a locally hosted Streamlit app for modeling the cost of adding children to your family over a 30+ year horizon.
 
+Hosted app: [family-planner.streamlit.app](https://family-planner.streamlit.app/)
+
 ## What the app does
 
 - Lets you choose among six home locations:

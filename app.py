@@ -2008,7 +2008,7 @@ def main() -> None:
 
     st.title(APP_TITLE)
     st.markdown(
-        "A locally hosted planning tool for modeling the cost of adding children to your family, "
+        "A planning tool for modeling the cost of adding children to your family, "
         "with adjustable assumptions, location-sensitive defaults, and a 30+ year cost timeline."
     )
 
