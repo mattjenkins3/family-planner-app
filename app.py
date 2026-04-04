@@ -21,6 +21,28 @@ from projection_data import (
 
 APP_TITLE = "Family Cost Projection Studio"
 PER_CHILD_HORIZON = 31  # Ages 0-30 inclusive.
+TIP_JAR_ETH_ADDRESS = "0xc0ffee1234beefbabe56789abcdef01234567890"
+ACTIVE_PRESET_SESSION_KEY = "active_preset_name"
+SETUP_WIDGET_KEYS = {
+    "location_key": "setup_location_key",
+    "children_count": "setup_children_count",
+    "spacing_years": "setup_spacing_years",
+    "inflation_rate_percent": "setup_inflation_rate_percent",
+    "education_premium_percent": "setup_education_premium_percent",
+    "display_mode": "setup_display_mode",
+}
+CHART_TEXT_COLOR = "#e5edf6"
+CHART_GRID_COLOR = "rgba(148, 163, 184, 0.18)"
+CHART_COLOR_SEQUENCE = [
+    "#2dd4bf",
+    "#38bdf8",
+    "#f59e0b",
+    "#f97316",
+    "#ef4444",
+    "#84cc16",
+    "#14b8a6",
+    "#eab308",
+]
 
 CATEGORY_GROUPS = OrderedDict(
     {
@@ -250,6 +272,44 @@ CATEGORY_META = {
     },
 }
 
+CATEGORY_SHORT_LABELS = {
+    "pregnancy_birth": "Pregnancy/Birth",
+    "child_furniture_equipment": "Furniture",
+    "formula_feeding": "Formula",
+    "diapers_cloth_service": "Cloth Diapers",
+    "diapers_disposable": "Disposable Diapers",
+    "babysitter": "Babysitter",
+    "family_assistant": "Family Assistant",
+    "night_nurse": "Night Nurse",
+    "preschool_kindergarten": "Preschool",
+    "school_supplies_tech": "School Supplies",
+    "phones": "Phones",
+    "camps": "Camps",
+    "tutoring": "Tutoring",
+    "test_prep": "Test Prep",
+    "used_car": "Used Car",
+    "car_insurance": "Car Insurance",
+    "public_university": "Public College",
+    "private_university": "Private College",
+    "undergrad_housing": "College Housing",
+    "graduate_school_2": "Grad School (2y)",
+    "graduate_school_4": "Grad School (4y)",
+    "medical_school": "Medical School",
+    "dental_school": "Dental School",
+    "law_school": "Law School",
+    "veterinary_school": "Vet School",
+    "adult_support": "Launch Support",
+    "food": "Food",
+    "clothing": "Clothing",
+    "toys": "Toys",
+    "house_cleaning": "House Cleaning",
+    "travel": "Travel",
+    "orthodontics": "Orthodontics",
+    "expensive_hobbies": "Premium Hobbies",
+    "medical_insurance": "Medical Insurance",
+    "after_school_sports": "Sports/Activities",
+}
+
 ORDINAL_WORDS = ["First", "Second", "Third", "Fourth"]
 
 CHILD_ASSIGNABLE_CATEGORIES = {
@@ -346,6 +406,597 @@ def render_metric_card(title: str, value: str, note: str) -> None:
 def child_label(child_index: int) -> str:
     ordinal = ORDINAL_WORDS[child_index] if child_index < len(ORDINAL_WORDS) else f"Child {child_index + 1}"
     return f"{ordinal} child"
+
+
+def short_category_label(category_key: str) -> str:
+    return CATEGORY_SHORT_LABELS.get(category_key, CATEGORY_META[category_key]["label"])
+
+
+def snap_to_step(value: float, step: float, minimum: float | None = None, maximum: float | None = None) -> int | float:
+    snapped = round(value / step) * step
+    if minimum is not None:
+        snapped = max(minimum, snapped)
+    if maximum is not None:
+        snapped = min(maximum, snapped)
+
+    if isinstance(step, int):
+        return int(round(snapped))
+
+    return round(snapped, 2)
+
+
+def category_widget_key(location_key: str, category_key: str, suffix: str) -> str:
+    return f"{location_key}_{category_key}_{suffix}"
+
+
+def build_preset_configs() -> OrderedDict:
+    little_rock_defaults = build_location_defaults("little_rock_ar")
+    denver_defaults = build_location_defaults("denver_co")
+    austin_defaults = build_location_defaults("austin_tx")
+    summit_defaults = build_location_defaults("summit_co")
+    chicago_defaults = build_location_defaults("chicago_il")
+
+    return OrderedDict(
+        {
+            "Porch Swing Penny Pinchers": {
+                "description": "A lower-key Little Rock plan with practical spending, one public college path, and no matching cashmere stroller blankets.",
+                "setup": {
+                    "location_key": "little_rock_ar",
+                    "children_count": 1,
+                    "spacing_years": 3,
+                    "inflation_rate_percent": 2.2,
+                    "education_premium_percent": 0.8,
+                    "display_mode": "Today's dollars",
+                },
+                "selected_categories": [
+                    "pregnancy_birth",
+                    "diapers_disposable",
+                    "food",
+                    "clothing",
+                    "toys",
+                    "preschool_kindergarten",
+                    "school_supplies_tech",
+                    "medical_insurance",
+                    "after_school_sports",
+                    "public_university",
+                ],
+                "category_values": {
+                    "pregnancy_birth": {
+                        "total_cost": snap_to_step(little_rock_defaults["pregnancy_birth_cost"] * 0.8, 250, 0, 25000),
+                    },
+                    "diapers_disposable": {
+                        "monthly_budget": snap_to_step(little_rock_defaults["disposable_monthly"] * 0.9, 5.0, 35.0, 160.0),
+                        "years_needed": 2.5,
+                    },
+                    "food": {
+                        "spending_multiplier": 0.85,
+                        "end_age": 18,
+                    },
+                    "clothing": {
+                        "spending_multiplier": 0.75,
+                        "end_age": 18,
+                    },
+                    "toys": {
+                        "spending_multiplier": 0.65,
+                        "end_age": 11,
+                    },
+                    "preschool_kindergarten": {
+                        "annual_tuition": snap_to_step(little_rock_defaults["preschool_annual"] * 0.8, 250, 3000, 35000),
+                        "start_age": 4,
+                        "years_needed": 2.0,
+                    },
+                    "school_supplies_tech": {
+                        "annual_budget": snap_to_step(little_rock_defaults["school_supplies_annual"] * 0.85, 50, 100, 5000),
+                        "start_age": 5,
+                        "years_needed": 13.0,
+                    },
+                    "medical_insurance": {
+                        "coverage_multiplier": 0.85,
+                        "end_age": 18,
+                    },
+                    "after_school_sports": {
+                        "annual_cost": snap_to_step(little_rock_defaults["sports_annual"] * 0.75, 50, 200, 10000),
+                        "start_age": 9,
+                        "years_needed": 6.0,
+                    },
+                    "public_university": {
+                        "annual_tuition": snap_to_step(little_rock_defaults["public_university_tuition"], 250, 4000, 30000),
+                        "start_age": 18,
+                        "years_needed": 4.0,
+                    },
+                },
+            },
+            "Cul-de-Sac Champagne Club": {
+                "description": "Two Denver kids, premium convenience, private college assumptions, and enough support services to keep the laundry mountain from declaring sovereignty.",
+                "setup": {
+                    "location_key": "denver_co",
+                    "children_count": 2,
+                    "spacing_years": 3,
+                    "inflation_rate_percent": 2.7,
+                    "education_premium_percent": 1.4,
+                    "display_mode": "Nominal future dollars",
+                },
+                "selected_categories": [
+                    "pregnancy_birth",
+                    "child_furniture_equipment",
+                    "diapers_disposable",
+                    "night_nurse",
+                    "family_assistant",
+                    "house_cleaning",
+                    "preschool_kindergarten",
+                    "food",
+                    "clothing",
+                    "toys",
+                    "camps",
+                    "phones",
+                    "travel",
+                    "after_school_sports",
+                    "medical_insurance",
+                    "private_university",
+                    "undergrad_housing",
+                    "used_car",
+                    "car_insurance",
+                ],
+                "category_values": {
+                    "pregnancy_birth": {
+                        "total_cost": snap_to_step(denver_defaults["pregnancy_birth_cost"] * 1.35, 250, 0, 25000),
+                    },
+                    "child_furniture_equipment": {
+                        "total_cost": snap_to_step(denver_defaults["child_furniture_equipment_cost"] * 1.4, 100, 500, 8000),
+                        "reuse_rate": 25,
+                    },
+                    "diapers_disposable": {
+                        "monthly_budget": snap_to_step(denver_defaults["disposable_monthly"] * 1.2, 5.0, 35.0, 160.0),
+                        "years_needed": 2.75,
+                    },
+                    "night_nurse": {
+                        "hourly_rate": snap_to_step(denver_defaults["night_nanny_hourly"] * 1.1, 0.5, 12.0, 60.0),
+                        "hours_per_night": 10,
+                        "nights_per_week": 5,
+                        "months_needed": 4.0,
+                    },
+                    "family_assistant": {
+                        "hourly_rate": snap_to_step(denver_defaults["family_assistant_hourly"] * 1.15, 0.5, 10.0, 50.0),
+                        "hours_per_week": 14,
+                        "weeks_per_year": 50,
+                        "start_age": 0,
+                        "years_needed": 8.0,
+                        "additional_child_cost": 35,
+                        "target_scope": "All modeled children",
+                    },
+                    "house_cleaning": {
+                        "hourly_rate": snap_to_step(denver_defaults["house_cleaning_hourly"] * 1.1, 0.5, 10.0, 60.0),
+                        "hours_per_visit": 4.5,
+                        "cleanings_per_month": 3.0,
+                        "start_age": 0,
+                        "years_needed": 10.0,
+                        "additional_child_cost": 25,
+                    },
+                    "preschool_kindergarten": {
+                        "annual_tuition": snap_to_step(denver_defaults["preschool_annual"] * 1.25, 250, 3000, 35000),
+                        "start_age": 3,
+                        "years_needed": 3.5,
+                    },
+                    "food": {
+                        "spending_multiplier": 1.2,
+                        "end_age": 22,
+                    },
+                    "clothing": {
+                        "spending_multiplier": 1.25,
+                        "end_age": 23,
+                        "reuse_rate": 25,
+                    },
+                    "toys": {
+                        "spending_multiplier": 1.3,
+                        "end_age": 16,
+                        "reuse_rate": 20,
+                    },
+                    "camps": {
+                        "annual_budget": snap_to_step(denver_defaults["camps_annual"] * 1.5, 50, 0, 10000),
+                        "start_age": 6,
+                        "years_needed": 10.0,
+                        "target_scope": "All modeled children",
+                    },
+                    "phones": {
+                        "annual_budget": snap_to_step(denver_defaults["phone_annual"] * 1.4, 50, 200, 3000),
+                        "start_age": 11,
+                        "years_needed": 10.0,
+                        "target_scope": "All modeled children",
+                    },
+                    "travel": {
+                        "vacations_per_year": 2.0,
+                        "cost_per_trip": snap_to_step(denver_defaults["travel_cost_per_trip"] * 1.7, 50, 100, 4000),
+                        "end_age": 22,
+                    },
+                    "after_school_sports": {
+                        "annual_cost": snap_to_step(denver_defaults["sports_annual"] * 1.6, 50, 200, 10000),
+                        "start_age": 8,
+                        "years_needed": 10.0,
+                    },
+                    "medical_insurance": {
+                        "coverage_multiplier": 1.15,
+                        "end_age": 26,
+                    },
+                    "private_university": {
+                        "annual_tuition": snap_to_step(denver_defaults["private_university_tuition"] * 1.55, 500, 15000, 90000),
+                        "start_age": 18,
+                        "years_needed": 4.0,
+                        "target_scope": "All modeled children",
+                    },
+                    "undergrad_housing": {
+                        "annual_room_board": snap_to_step(denver_defaults["undergrad_room_board"] * 1.35, 250, 6000, 35000),
+                        "start_age": 18,
+                        "years_needed": 4.0,
+                        "target_scope": "All modeled children",
+                    },
+                    "used_car": {
+                        "car_price": 24000,
+                        "purchase_age": 16,
+                        "target_scope": "Choose specific children",
+                        "target_children": [child_label(0)],
+                    },
+                    "car_insurance": {
+                        "annual_premium": snap_to_step(denver_defaults["teen_car_insurance_annual"] * 1.2, 100, 1500, 12000),
+                        "start_age": 16,
+                        "years_needed": 6.0,
+                        "target_scope": "Choose specific children",
+                        "target_children": [child_label(0)],
+                    },
+                },
+            },
+            "Stroller Stampede": {
+                "description": "Four Austin kids in rapid succession. Great for testing overlap, reuse, and whether your spreadsheet needs a hydration break.",
+                "setup": {
+                    "location_key": "austin_tx",
+                    "children_count": 4,
+                    "spacing_years": 1,
+                    "inflation_rate_percent": 2.6,
+                    "education_premium_percent": 1.1,
+                    "display_mode": "Today's dollars",
+                },
+                "selected_categories": [
+                    "child_furniture_equipment",
+                    "diapers_disposable",
+                    "family_assistant",
+                    "house_cleaning",
+                    "food",
+                    "clothing",
+                    "toys",
+                    "preschool_kindergarten",
+                    "school_supplies_tech",
+                    "medical_insurance",
+                    "after_school_sports",
+                    "public_university",
+                ],
+                "category_values": {
+                    "child_furniture_equipment": {
+                        "total_cost": snap_to_step(austin_defaults["child_furniture_equipment_cost"] * 0.95, 100, 500, 8000),
+                        "reuse_rate": 60,
+                    },
+                    "diapers_disposable": {
+                        "monthly_budget": snap_to_step(austin_defaults["disposable_monthly"], 5.0, 35.0, 160.0),
+                        "years_needed": 3.0,
+                    },
+                    "family_assistant": {
+                        "hourly_rate": snap_to_step(austin_defaults["family_assistant_hourly"], 0.5, 10.0, 50.0),
+                        "hours_per_week": 10,
+                        "weeks_per_year": 46,
+                        "start_age": 0,
+                        "years_needed": 5.0,
+                        "additional_child_cost": 25,
+                        "target_scope": "All modeled children",
+                    },
+                    "house_cleaning": {
+                        "hourly_rate": snap_to_step(austin_defaults["house_cleaning_hourly"], 0.5, 10.0, 60.0),
+                        "hours_per_visit": 3.0,
+                        "cleanings_per_month": 2.0,
+                        "start_age": 0,
+                        "years_needed": 12.0,
+                        "additional_child_cost": 15,
+                    },
+                    "food": {
+                        "spending_multiplier": 1.05,
+                        "end_age": 20,
+                    },
+                    "clothing": {
+                        "spending_multiplier": 0.9,
+                        "end_age": 18,
+                        "reuse_rate": 55,
+                    },
+                    "toys": {
+                        "spending_multiplier": 0.85,
+                        "end_age": 12,
+                        "reuse_rate": 65,
+                    },
+                    "preschool_kindergarten": {
+                        "annual_tuition": snap_to_step(austin_defaults["preschool_annual"] * 0.95, 250, 3000, 35000),
+                        "start_age": 3,
+                        "years_needed": 2.5,
+                    },
+                    "school_supplies_tech": {
+                        "annual_budget": snap_to_step(austin_defaults["school_supplies_annual"] * 0.95, 50, 100, 5000),
+                        "start_age": 5,
+                        "years_needed": 14.0,
+                    },
+                    "medical_insurance": {
+                        "coverage_multiplier": 1.0,
+                        "end_age": 21,
+                    },
+                    "after_school_sports": {
+                        "annual_cost": snap_to_step(austin_defaults["sports_annual"] * 0.85, 50, 200, 10000),
+                        "start_age": 8,
+                        "years_needed": 8.0,
+                    },
+                    "public_university": {
+                        "annual_tuition": snap_to_step(austin_defaults["public_university_tuition"], 250, 4000, 30000),
+                        "start_age": 18,
+                        "years_needed": 4.0,
+                        "target_scope": "All modeled children",
+                    },
+                },
+            },
+            "Powder-Day Dynasty": {
+                "description": "Two Summit County kids where lift tickets, mountain-town prices, and optimistic vacation energy all become honest budget line items.",
+                "setup": {
+                    "location_key": "summit_co",
+                    "children_count": 2,
+                    "spacing_years": 2,
+                    "inflation_rate_percent": 2.8,
+                    "education_premium_percent": 1.2,
+                    "display_mode": "Nominal future dollars",
+                },
+                "selected_categories": [
+                    "pregnancy_birth",
+                    "child_furniture_equipment",
+                    "diapers_disposable",
+                    "family_assistant",
+                    "preschool_kindergarten",
+                    "food",
+                    "clothing",
+                    "toys",
+                    "medical_insurance",
+                    "travel",
+                    "expensive_hobbies",
+                    "after_school_sports",
+                    "phones",
+                    "public_university",
+                    "undergrad_housing",
+                ],
+                "category_values": {
+                    "pregnancy_birth": {
+                        "total_cost": snap_to_step(summit_defaults["pregnancy_birth_cost"] * 1.15, 250, 0, 25000),
+                    },
+                    "child_furniture_equipment": {
+                        "total_cost": snap_to_step(summit_defaults["child_furniture_equipment_cost"] * 1.2, 100, 500, 8000),
+                        "reuse_rate": 35,
+                    },
+                    "diapers_disposable": {
+                        "monthly_budget": snap_to_step(summit_defaults["disposable_monthly"] * 1.1, 5.0, 35.0, 160.0),
+                        "years_needed": 2.75,
+                    },
+                    "family_assistant": {
+                        "hourly_rate": snap_to_step(summit_defaults["family_assistant_hourly"] * 1.05, 0.5, 10.0, 50.0),
+                        "hours_per_week": 8,
+                        "weeks_per_year": 36,
+                        "start_age": 0,
+                        "years_needed": 5.0,
+                        "additional_child_cost": 25,
+                        "target_scope": "All modeled children",
+                    },
+                    "preschool_kindergarten": {
+                        "annual_tuition": snap_to_step(summit_defaults["preschool_annual"] * 1.15, 250, 3000, 35000),
+                        "start_age": 3,
+                        "years_needed": 3.0,
+                    },
+                    "food": {
+                        "spending_multiplier": 1.15,
+                        "end_age": 22,
+                    },
+                    "clothing": {
+                        "spending_multiplier": 1.1,
+                        "end_age": 22,
+                        "reuse_rate": 35,
+                    },
+                    "toys": {
+                        "spending_multiplier": 1.05,
+                        "end_age": 14,
+                        "reuse_rate": 30,
+                    },
+                    "medical_insurance": {
+                        "coverage_multiplier": 1.1,
+                        "end_age": 26,
+                    },
+                    "travel": {
+                        "vacations_per_year": 2.5,
+                        "cost_per_trip": snap_to_step(summit_defaults["travel_cost_per_trip"] * 2.0, 50, 100, 4000),
+                        "end_age": 23,
+                    },
+                    "expensive_hobbies": {
+                        "annual_cost": snap_to_step(summit_defaults["hobby_annual"] * 2.1, 100, 500, 25000),
+                        "start_age": 5,
+                        "years_needed": 13.0,
+                    },
+                    "after_school_sports": {
+                        "annual_cost": snap_to_step(summit_defaults["sports_annual"] * 1.4, 50, 200, 10000),
+                        "start_age": 7,
+                        "years_needed": 10.0,
+                    },
+                    "phones": {
+                        "annual_budget": snap_to_step(summit_defaults["phone_annual"] * 1.2, 50, 200, 3000),
+                        "start_age": 11,
+                        "years_needed": 10.0,
+                        "target_scope": "All modeled children",
+                    },
+                    "public_university": {
+                        "annual_tuition": snap_to_step(summit_defaults["public_university_tuition"] * 1.1, 250, 4000, 30000),
+                        "start_age": 18,
+                        "years_needed": 4.0,
+                        "target_scope": "All modeled children",
+                    },
+                    "undergrad_housing": {
+                        "annual_room_board": snap_to_step(summit_defaults["undergrad_room_board"] * 1.35, 250, 6000, 35000),
+                        "start_age": 18,
+                        "years_needed": 4.0,
+                        "target_scope": "All modeled children",
+                    },
+                },
+            },
+            "Lab Coat Launch Sequence": {
+                "description": "One Chicago kid on the long academic runway: enrichment now, med school later, and enough launch support to keep the ramen years from becoming folklore.",
+                "setup": {
+                    "location_key": "chicago_il",
+                    "children_count": 1,
+                    "spacing_years": 3,
+                    "inflation_rate_percent": 2.4,
+                    "education_premium_percent": 1.6,
+                    "display_mode": "Nominal future dollars",
+                },
+                "selected_categories": [
+                    "pregnancy_birth",
+                    "diapers_disposable",
+                    "food",
+                    "clothing",
+                    "toys",
+                    "preschool_kindergarten",
+                    "school_supplies_tech",
+                    "phones",
+                    "tutoring",
+                    "test_prep",
+                    "public_university",
+                    "undergrad_housing",
+                    "medical_school",
+                    "adult_support",
+                    "medical_insurance",
+                ],
+                "category_values": {
+                    "pregnancy_birth": {
+                        "total_cost": snap_to_step(chicago_defaults["pregnancy_birth_cost"], 250, 0, 25000),
+                    },
+                    "diapers_disposable": {
+                        "monthly_budget": snap_to_step(chicago_defaults["disposable_monthly"], 5.0, 35.0, 160.0),
+                        "years_needed": 2.5,
+                    },
+                    "food": {
+                        "spending_multiplier": 1.05,
+                        "end_age": 23,
+                    },
+                    "clothing": {
+                        "spending_multiplier": 0.95,
+                        "end_age": 22,
+                    },
+                    "toys": {
+                        "spending_multiplier": 0.8,
+                        "end_age": 12,
+                    },
+                    "preschool_kindergarten": {
+                        "annual_tuition": snap_to_step(chicago_defaults["preschool_annual"] * 1.1, 250, 3000, 35000),
+                        "start_age": 3,
+                        "years_needed": 3.0,
+                    },
+                    "school_supplies_tech": {
+                        "annual_budget": snap_to_step(chicago_defaults["school_supplies_annual"] * 1.2, 50, 100, 5000),
+                        "start_age": 5,
+                        "years_needed": 13.0,
+                    },
+                    "phones": {
+                        "annual_budget": snap_to_step(chicago_defaults["phone_annual"] * 1.1, 50, 200, 3000),
+                        "start_age": 12,
+                        "years_needed": 9.0,
+                    },
+                    "tutoring": {
+                        "annual_budget": snap_to_step(chicago_defaults["tutoring_annual"] * 1.35, 100, 0, 15000),
+                        "start_age": 13,
+                        "years_needed": 5.0,
+                    },
+                    "test_prep": {
+                        "annual_budget": snap_to_step(chicago_defaults["test_prep_annual"] * 1.25, 100, 0, 10000),
+                        "start_age": 16,
+                        "years_needed": 2.0,
+                    },
+                    "public_university": {
+                        "annual_tuition": snap_to_step(chicago_defaults["public_university_tuition"] * 1.15, 250, 4000, 30000),
+                        "start_age": 18,
+                        "years_needed": 4.0,
+                    },
+                    "undergrad_housing": {
+                        "annual_room_board": snap_to_step(chicago_defaults["undergrad_room_board"] * 1.15, 250, 6000, 35000),
+                        "start_age": 18,
+                        "years_needed": 4.0,
+                    },
+                    "medical_school": {
+                        "annual_tuition": snap_to_step(chicago_defaults["medical_school_annual"], 500, 20000, 100000),
+                        "start_age": 22,
+                        "years_needed": 4.0,
+                    },
+                    "adult_support": {
+                        "monthly_housing": snap_to_step(chicago_defaults["adult_housing_support_monthly"] * 1.2, 50, 0, 5000),
+                        "monthly_stipend": snap_to_step(chicago_defaults["adult_stipend_monthly"] * 1.1, 50, 0, 4000),
+                        "start_age": 26,
+                        "years_needed": 4.0,
+                    },
+                    "medical_insurance": {
+                        "coverage_multiplier": 1.1,
+                        "end_age": 26,
+                    },
+                },
+            },
+        }
+    )
+
+
+def apply_preset_config(preset_name: str, preset_config: dict) -> None:
+    location_key = preset_config["setup"]["location_key"]
+
+    for setup_key, session_key in SETUP_WIDGET_KEYS.items():
+        st.session_state[session_key] = preset_config["setup"][setup_key]
+
+    for category_key in CATEGORY_META:
+        st.session_state[f"select_{category_key}"] = category_key in preset_config["selected_categories"]
+
+    for category_key, widget_values in preset_config["category_values"].items():
+        for suffix, value in widget_values.items():
+            st.session_state[category_widget_key(location_key, category_key, suffix)] = value
+
+    st.session_state[ACTIVE_PRESET_SESSION_KEY] = preset_name
+
+
+def format_preset_meta(preset_config: dict) -> str:
+    setup = preset_config["setup"]
+    location_label = LOCATION_DATA[setup["location_key"]]["label"]
+    children_count = setup["children_count"]
+    child_phrase = "1 child" if children_count == 1 else f"{children_count} children"
+    spacing_phrase = "manual spacing" if children_count == 1 else f"{setup['spacing_years']}-year spacing"
+    return f"{location_label} | {child_phrase} | {spacing_phrase}"
+
+
+def render_preset_picker(preset_configs: OrderedDict) -> None:
+    st.subheader("Optional quick-start presets")
+    st.caption(
+        "Manual mode is still the default. These are just goofy launch buttons for exploring the model quickly, and you can change every single thing afterward."
+    )
+
+    active_preset = st.session_state.get(ACTIVE_PRESET_SESSION_KEY)
+    active_label = active_preset if active_preset else "Manual custom setup"
+    st.caption(f"Current starting point: {active_label}")
+
+    preset_columns = st.columns(3)
+    for index, (preset_name, preset_config) in enumerate(preset_configs.items()):
+        card_classes = "preset-card preset-card-active" if active_preset == preset_name else "preset-card"
+        with preset_columns[index % 3]:
+            st.markdown(
+                f"""
+                <div class="{card_classes}">
+                  <div class="preset-kicker">Quick-start scenario</div>
+                  <h4>{preset_name}</h4>
+                  <p>{preset_config["description"]}</p>
+                  <div class="preset-meta">{format_preset_meta(preset_config)}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+            if st.button(f"Load {preset_name}", key=f"load_preset_{index}", use_container_width=True):
+                apply_preset_config(preset_name, preset_config)
+                st.rerun()
 
 
 def average_series(series_collection: list[list[float]]) -> list[float]:
@@ -1833,7 +2484,7 @@ def build_line_chart(years: list[int], total_series: list[float], per_active_chi
             y=total_series,
             mode="lines",
             name="Household total",
-            line={"width": 4, "color": "#0f766e"},
+            line={"width": 4, "color": "#2dd4bf"},
             hovertemplate="Year %{x}<br>$%{y:,.0f}<extra></extra>",
         )
     )
@@ -1843,20 +2494,42 @@ def build_line_chart(years: list[int], total_series: list[float], per_active_chi
             y=per_active_child_series,
             mode="lines",
             name="Average per active child",
-            line={"width": 2, "dash": "dot", "color": "#b45309"},
+            line={"width": 2, "dash": "dot", "color": "#f59e0b"},
             hovertemplate="Year %{x}<br>$%{y:,.0f}<extra></extra>",
         )
     )
     figure.update_layout(
-        title="Annual spend over time",
+        title={
+            "text": "Annual spend over time",
+            "x": 0.02,
+            "xanchor": "left",
+            "y": 0.98,
+            "yanchor": "top",
+        },
         height=440,
-        margin={"l": 10, "r": 10, "t": 64, "b": 10},
+        margin={"l": 82, "r": 28, "t": 92, "b": 72},
         legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "x": 0},
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
+        font={"color": CHART_TEXT_COLOR},
+        hoverlabel={"bgcolor": "#0f172a", "font_color": CHART_TEXT_COLOR},
     )
-    figure.update_xaxes(title="Years from now")
-    figure.update_yaxes(title="Annual spend", tickprefix="$", separatethousands=True)
+    figure.update_xaxes(
+        title="Years from now",
+        title_standoff=18,
+        automargin=True,
+        gridcolor=CHART_GRID_COLOR,
+        linecolor=CHART_GRID_COLOR,
+    )
+    figure.update_yaxes(
+        title="Annual spend",
+        title_standoff=18,
+        automargin=True,
+        tickprefix="$",
+        separatethousands=True,
+        gridcolor=CHART_GRID_COLOR,
+        zerolinecolor=CHART_GRID_COLOR,
+    )
     return figure
 
 
@@ -1869,19 +2542,43 @@ def build_category_bar_chart(category_df: pd.DataFrame) -> go.Figure:
         orientation="h",
         text="Total label",
         color="Category",
-        color_discrete_sequence=px.colors.qualitative.Safe,
+        custom_data=["Full category"],
+        color_discrete_sequence=CHART_COLOR_SEQUENCE,
     )
-    figure.update_traces(textposition="outside", hovertemplate="%{y}<br>$%{x:,.0f}<extra></extra>")
+    figure.update_traces(
+        textposition="outside",
+        textfont={"color": CHART_TEXT_COLOR},
+        hovertemplate="%{customdata[0]}<br>$%{x:,.0f}<extra></extra>",
+        marker_line_width=1,
+        marker_line_color="rgba(255, 255, 255, 0.08)",
+        cliponaxis=False,
+    )
     figure.update_layout(
-        title="Lifetime cost by selected category",
+        title={
+            "text": "Lifetime cost by selected category",
+            "x": 0.02,
+            "xanchor": "left",
+            "y": 0.98,
+            "yanchor": "top",
+        },
         height=max(420, 26 * len(chart_df) + 160),
-        margin={"l": 10, "r": 10, "t": 64, "b": 10},
+        margin={"l": 24, "r": 120, "t": 92, "b": 76},
         showlegend=False,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
+        font={"color": CHART_TEXT_COLOR},
+        hoverlabel={"bgcolor": "#0f172a", "font_color": CHART_TEXT_COLOR},
     )
-    figure.update_xaxes(title="Lifetime spend", tickprefix="$", separatethousands=True)
-    figure.update_yaxes(title="")
+    figure.update_xaxes(
+        title="Lifetime spend",
+        title_standoff=18,
+        automargin=True,
+        tickprefix="$",
+        separatethousands=True,
+        gridcolor=CHART_GRID_COLOR,
+        zerolinecolor=CHART_GRID_COLOR,
+    )
+    figure.update_yaxes(title="", automargin=True)
     return figure
 
 
@@ -1891,32 +2588,19 @@ def main() -> None:
         """
         <style>
         :root {
-          color-scheme: light;
-          --fp-bg: #f5f1e8;
-          --fp-surface: rgba(255, 255, 255, 0.96);
-          --fp-surface-strong: rgba(255, 255, 255, 0.99);
-          --fp-border: rgba(15, 23, 42, 0.14);
-          --fp-text: #122033;
-          --fp-muted: #4b5b6b;
-          --fp-shadow: rgba(15, 23, 42, 0.10);
-          --fp-sidebar-shadow: rgba(15, 23, 42, 0.06);
-          --fp-gradient-top: rgba(15, 118, 110, 0.11);
-          --fp-gradient-warm: rgba(180, 83, 9, 0.08);
-        }
-        @media (prefers-color-scheme: dark) {
-          :root {
-            color-scheme: dark;
-            --fp-bg: #0b1220;
-            --fp-surface: rgba(17, 24, 39, 0.90);
-            --fp-surface-strong: rgba(17, 24, 39, 0.96);
-            --fp-border: rgba(226, 232, 240, 0.14);
-            --fp-text: #e5edf6;
-            --fp-muted: #b5c3d3;
-            --fp-shadow: rgba(2, 6, 23, 0.32);
-            --fp-sidebar-shadow: rgba(2, 6, 23, 0.22);
-            --fp-gradient-top: rgba(15, 118, 110, 0.18);
-            --fp-gradient-warm: rgba(180, 83, 9, 0.14);
-          }
+          color-scheme: dark;
+          --fp-bg: #08111f;
+          --fp-surface: rgba(13, 22, 37, 0.88);
+          --fp-surface-strong: rgba(11, 19, 32, 0.95);
+          --fp-surface-soft: rgba(18, 30, 49, 0.72);
+          --fp-border: rgba(148, 163, 184, 0.18);
+          --fp-border-strong: rgba(45, 212, 191, 0.28);
+          --fp-text: #e5edf6;
+          --fp-muted: #acc0d4;
+          --fp-shadow: rgba(2, 6, 23, 0.34);
+          --fp-sidebar-shadow: rgba(2, 6, 23, 0.24);
+          --fp-gradient-top: rgba(45, 212, 191, 0.12);
+          --fp-gradient-warm: rgba(245, 158, 11, 0.10);
         }
         .stApp {
           color: var(--fp-text);
@@ -1930,6 +2614,10 @@ def main() -> None:
           padding-top: 2rem;
           padding-bottom: 3rem;
           max-width: 1400px;
+        }
+        [data-testid="stAppViewContainer"],
+        [data-testid="stHeader"] {
+          background: transparent;
         }
         h1, h2, h3, h4 {
           font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
@@ -1952,6 +2640,9 @@ def main() -> None:
         .stApp [data-testid="stCaptionContainer"] span,
         .stApp small {
           color: var(--fp-muted) !important;
+        }
+        .stApp a {
+          color: #7dd3fc;
         }
         .metric-card {
           background: var(--fp-surface);
@@ -2001,16 +2692,88 @@ def main() -> None:
         div[data-testid="stElementToolbar"] {
           color: var(--fp-muted);
         }
+        div[data-testid="stAlert"] {
+          background: var(--fp-surface-soft);
+          border: 1px solid var(--fp-border);
+          border-radius: 16px;
+        }
+        div[data-baseweb="select"] > div,
+        div[data-baseweb="base-input"] > div,
+        div[data-baseweb="input"] > div,
+        div[role="listbox"],
+        div[data-testid="stDataFrame"],
+        div[data-testid="stTable"] {
+          background: rgba(10, 18, 31, 0.92);
+          color: var(--fp-text);
+          border-color: var(--fp-border) !important;
+        }
+        div[data-baseweb="tag"] {
+          background: rgba(45, 212, 191, 0.16);
+          color: var(--fp-text);
+        }
+        div.stButton > button {
+          background: linear-gradient(135deg, rgba(45, 212, 191, 0.16), rgba(56, 189, 248, 0.14));
+          border: 1px solid var(--fp-border);
+          border-radius: 999px;
+          color: var(--fp-text);
+          font-weight: 600;
+        }
+        div.stButton > button:hover {
+          border-color: var(--fp-border-strong);
+          color: #f8fafc;
+        }
+        .preset-card {
+          background: var(--fp-surface);
+          border: 1px solid var(--fp-border);
+          border-radius: 20px;
+          padding: 1rem 1rem 0.95rem 1rem;
+          min-height: 182px;
+          box-shadow: 0 14px 34px var(--fp-shadow);
+          margin-bottom: 0.75rem;
+        }
+        .preset-card-active {
+          border-color: var(--fp-border-strong);
+          box-shadow: 0 18px 38px rgba(8, 145, 178, 0.16);
+        }
+        .preset-kicker {
+          color: #67e8f9;
+          font-size: 0.76rem;
+          font-weight: 700;
+          letter-spacing: 0.06em;
+          text-transform: uppercase;
+          margin-bottom: 0.55rem;
+        }
+        .preset-card h4 {
+          margin: 0 0 0.45rem 0;
+          font-size: 1.16rem;
+        }
+        .preset-card p {
+          color: var(--fp-muted);
+          min-height: 4.9rem;
+          margin-bottom: 0.8rem;
+          line-height: 1.45;
+        }
+        .preset-meta {
+          color: var(--fp-text);
+          font-size: 0.82rem;
+          font-weight: 600;
+        }
         </style>
         """,
         unsafe_allow_html=True,
     )
 
+    preset_configs = build_preset_configs()
+
     st.title(APP_TITLE)
     st.markdown(
         "A planning tool for modeling the cost of adding children to your family, "
-        "with adjustable assumptions, location-sensitive defaults, and a 30+ year cost timeline."
+        "with adjustable assumptions, location-sensitive defaults, and a 30+ year cost timeline.\n\n"
+        "Time to fortify yourself, squint bravely at the future, and see what the adorable chaos might really cost. "
+        "Have fun, keep it playful, and do not let the spreadsheet goblin overwhelm you."
     )
+    render_preset_picker(preset_configs)
+    st.divider()
 
     with st.sidebar:
         st.header("1. Setup")
@@ -2018,32 +2781,52 @@ def main() -> None:
             "Choose a home location",
             options=list(LOCATION_DATA.keys()),
             format_func=lambda key: LOCATION_DATA[key]["label"],
+            key=SETUP_WIDGET_KEYS["location_key"],
         )
         defaults = build_location_defaults(location_key)
 
-        children_count = st.slider("Future children to model", min_value=1, max_value=4, value=1, step=1)
-        spacing_years = st.slider("Years between births", min_value=1, max_value=8, value=3, step=1)
-        inflation_rate = st.slider(
+        children_count = st.slider(
+            "Future children to model",
+            min_value=1,
+            max_value=4,
+            value=1,
+            step=1,
+            key=SETUP_WIDGET_KEYS["children_count"],
+        )
+        spacing_years = st.slider(
+            "Years between births",
+            min_value=1,
+            max_value=8,
+            value=3,
+            step=1,
+            key=SETUP_WIDGET_KEYS["spacing_years"],
+        )
+        inflation_rate_percent = st.slider(
             "General inflation assumption",
             min_value=0.0,
             max_value=6.0,
             value=2.5,
             step=0.1,
             format="%.1f%%",
-        ) / 100
-        education_premium = st.slider(
+            key=SETUP_WIDGET_KEYS["inflation_rate_percent"],
+        )
+        education_premium_percent = st.slider(
             "Extra annual inflation for college / grad school",
             min_value=0.0,
             max_value=4.0,
             value=1.0,
             step=0.1,
             format="%.1f%%",
-        ) / 100
+            key=SETUP_WIDGET_KEYS["education_premium_percent"],
+        )
         display_mode = st.radio(
             "Display amounts in",
             options=["Nominal future dollars", "Today's dollars"],
             horizontal=False,
+            key=SETUP_WIDGET_KEYS["display_mode"],
         )
+        inflation_rate = inflation_rate_percent / 100
+        education_premium = education_premium_percent / 100
 
         st.divider()
         st.subheader("Local benchmarks")
@@ -2052,6 +2835,13 @@ def main() -> None:
         st.metric("Preschool / childcare", format_currency(defaults["preschool_annual"]))
         st.metric("Public university tuition", format_currency(defaults["public_university_tuition"]))
         st.metric("Teen car insurance", format_currency(defaults["teen_car_insurance_annual"]))
+
+        with st.expander("Virtual tip jar (totally optional)", expanded=False):
+            st.caption(
+                "If this app saved you from a spreadsheet spiral and you feel like tossing the developer an ETH high-five, the jar lives here."
+            )
+            st.code(TIP_JAR_ETH_ADDRESS, language=None)
+            st.caption("No pressure. The planner works exactly the same either way.")
 
     st.header("2. Choose expense categories")
     st.caption("These checkboxes determine which categories flow into the projection. You can fine-tune each selected category in the next section.")
@@ -2190,14 +2980,15 @@ def main() -> None:
         st.plotly_chart(
             build_line_chart(years, household_series, average_per_active_child),
             use_container_width=True,
-            theme="streamlit",
+            theme=None,
             config={"displayModeBar": False},
         )
     with chart_columns[1]:
         category_df = pd.DataFrame(
             [
                 {
-                    "Category": CATEGORY_META[key]["label"],
+                    "Category": short_category_label(key),
+                    "Full category": CATEGORY_META[key]["label"],
                     "Total": sum(values),
                     "Total label": format_currency_compact(sum(values)),
                 }
@@ -2207,7 +2998,7 @@ def main() -> None:
         st.plotly_chart(
             build_category_bar_chart(category_df),
             use_container_width=True,
-            theme="streamlit",
+            theme=None,
             config={"displayModeBar": False},
         )
 
